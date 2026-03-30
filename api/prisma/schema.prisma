@@ -1,0 +1,305 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── ENUMs ──────────────────────────────────────────────
+
+enum EventStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CheckinMethod {
+  QR
+  MANUAL
+}
+
+enum PointTransactionType {
+  CHECKIN
+  BONUS
+  REDEEM
+}
+
+enum PointSourceType {
+  CAMPAIGN
+  COLLECTION_POINT
+}
+
+enum ArticleCategory {
+  TIP
+  NEWS
+  GUIDE
+}
+
+enum ImageEntityType {
+  CAMPAIGN
+  COLLECTION_POINT
+}
+
+// ─── ROLE ───────────────────────────────────────────────
+
+model Role {
+  uuid        String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(255)
+  description String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+  createdBy   String?   @map("created_by") @db.Uuid
+  updatedBy   String?   @map("updated_by") @db.Uuid
+
+  users User[]
+
+  @@map("role")
+}
+
+// ─── USER ───────────────────────────────────────────────
+
+model User {
+  uuid         String    @id @default(uuid()) @db.Uuid
+  email        String    @unique @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  totalPoints  BigInt    @default(0) @map("total_points")
+  avatar       String?   @db.VarChar(255)
+  name         String    @db.VarChar(255)
+  roleUuid     String    @map("role_uuid") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  deletedAt    DateTime? @map("deleted_at")
+  createdBy    String?   @map("created_by") @db.Uuid
+  updatedBy    String?   @map("updated_by") @db.Uuid
+
+  role                  Role                   @relation(fields: [roleUuid], references: [uuid])
+  campaignRegistrations CampaignRegistration[]
+  campaignCheckins      CampaignCheckin[]
+  pointTransactions     PointTransaction[]
+
+  @@map("user")
+}
+
+// ─── LOCATION ───────────────────────────────────────────
+
+model Location {
+  uuid        String       @id @default(uuid()) @db.Uuid
+  name        String      @db.VarChar(255)
+  description String?     @db.VarChar(255)
+  address     String      @db.VarChar(255)
+  latitude    Float        @db.DoublePrecision
+  longitude   Float        @db.DoublePrecision
+  status      EventStatus  @default(PENDING)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  deletedAt   DateTime?    @map("deleted_at")
+  createdBy   String?      @map("created_by") @db.Uuid
+  updatedBy   String?      @map("updated_by") @db.Uuid
+
+  campaigns        Campaign[]
+  collectionPoints CollectionPoint[]
+
+  @@map("location")
+}
+
+// ─── CAMPAIGN ───────────────────────────────────────────
+
+model Campaign {
+  uuid         String      @id @default(uuid()) @db.Uuid
+  name         String      @db.VarChar(255)
+  description  String?     @db.VarChar(255)
+  startTime    DateTime    @map("start_time")
+  endTime      DateTime    @map("end_time")
+  qrCodeToken  String?     @map("qr_code_token") @db.VarChar(255)
+  locationUuid String      @map("location_uuid") @db.Uuid
+  rewardPoints Int         @default(10) @map("reward_points")
+  status       EventStatus @default(PENDING)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  deletedAt    DateTime?   @map("deleted_at")
+  createdBy    String?     @map("created_by") @db.Uuid
+  updatedBy    String?     @map("updated_by") @db.Uuid
+
+  location        Location                        @relation(fields: [locationUuid], references: [uuid])
+  registrations   CampaignRegistration[]
+  checkins        CampaignCheckin[]
+  wasteLogs       CampaignWasteLog[]
+  trashCategories CampaignTrashCategoryJunction[]
+
+  @@map("campaign")
+}
+
+// ─── COLLECTION POINT ───────────────────────────────────
+
+model CollectionPoint {
+  uuid         String      @id @default(uuid()) @db.Uuid
+  locationUuid String      @map("location_uuid") @db.Uuid
+  name         String      @db.VarChar(255)
+  description  String?     @db.VarChar(255)
+  startTime    DateTime    @map("start_time")
+  endTime      DateTime    @map("end_time")
+  status       EventStatus @default(PENDING)
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  deletedAt    DateTime?   @map("deleted_at")
+  createdBy    String?     @map("created_by") @db.Uuid
+  updatedBy    String?     @map("updated_by") @db.Uuid
+
+  location        Location                               @relation(fields: [locationUuid], references: [uuid])
+  trashCategories CollectionPointTrashCategoryJunction[]
+
+  @@map("collection_point")
+}
+
+// ─── TRASH CATEGORY ─────────────────────────────────────
+
+model TrashCategory {
+  uuid        String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(255)
+  description String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+  createdBy   String?   @map("created_by") @db.Uuid
+  updatedBy   String?   @map("updated_by") @db.Uuid
+
+  campaigns        CampaignTrashCategoryJunction[]
+  collectionPoints CollectionPointTrashCategoryJunction[]
+  wasteLogs        CampaignWasteLog[]
+
+  @@map("trash_category")
+}
+
+// ─── CAMPAIGN ↔ TRASH CATEGORY (M:N) ────────────────────
+
+model CampaignTrashCategoryJunction {
+  uuid              String  @id @default(uuid()) @db.Uuid
+  campaignUuid      String  @map("campaign_uuid") @db.Uuid
+  trashCategoryUuid String  @map("trash_category_uuid") @db.Uuid
+  isDeleted         Boolean @default(false) @map("is_deleted")
+
+  campaign      Campaign      @relation(fields: [campaignUuid], references: [uuid])
+  trashCategory TrashCategory @relation(fields: [trashCategoryUuid], references: [uuid])
+
+  @@unique([campaignUuid, trashCategoryUuid])
+  @@map("campaign_trash_category_junction")
+}
+
+// ─── COLLECTION POINT ↔ TRASH CATEGORY (M:N) ────────────
+
+model CollectionPointTrashCategoryJunction {
+  uuid                String  @id @default(uuid()) @db.Uuid
+  collectionPointUuid String  @map("collection_point_uuid") @db.Uuid
+  trashCategoryUuid   String  @map("trash_category_uuid") @db.Uuid
+  isDeleted           Boolean @default(false) @map("is_deleted")
+
+  collectionPoint CollectionPoint @relation(fields: [collectionPointUuid], references: [uuid])
+  trashCategory   TrashCategory   @relation(fields: [trashCategoryUuid], references: [uuid])
+
+  @@unique([collectionPointUuid, trashCategoryUuid])
+  @@map("collection_point_trash_category_junction")
+}
+
+// ─── CAMPAIGN REGISTRATION ──────────────────────────────
+
+model CampaignRegistration {
+  uuid         String   @id @default(uuid()) @db.Uuid
+  campaignUuid String   @map("campaign_uuid") @db.Uuid
+  userUuid     String   @map("user_uuid") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  campaign Campaign @relation(fields: [campaignUuid], references: [uuid])
+  user     User     @relation(fields: [userUuid], references: [uuid])
+
+  @@unique([campaignUuid, userUuid])
+  @@map("campaign_registration")
+}
+
+// ─── CAMPAIGN CHECKIN ───────────────────────────────────
+
+model CampaignCheckin {
+  uuid         String        @id @default(uuid()) @db.Uuid
+  campaignUuid String        @map("campaign_uuid") @db.Uuid
+  userUuid     String        @map("user_uuid") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+  method       CheckinMethod
+  note         String?       @db.VarChar(255)
+
+  campaign Campaign @relation(fields: [campaignUuid], references: [uuid])
+  user     User     @relation(fields: [userUuid], references: [uuid])
+
+  @@unique([campaignUuid, userUuid])
+  @@map("campaign_checkin")
+}
+
+// ─── CAMPAIGN WASTE LOG ─────────────────────────────────
+
+model CampaignWasteLog {
+  uuid              String   @id @default(uuid()) @db.Uuid
+  campaignUuid      String   @map("campaign_uuid") @db.Uuid
+  trashCategoryUuid String   @map("trash_category_uuid") @db.Uuid
+  weightKg          Decimal  @map("weight_kg") @db.Decimal(10, 2)
+  note              String?  @db.VarChar(255)
+  loggedAt          DateTime @map("logged_at")
+  createdBy         String?  @map("created_by") @db.Uuid
+
+  campaign      Campaign      @relation(fields: [campaignUuid], references: [uuid])
+  trashCategory TrashCategory @relation(fields: [trashCategoryUuid], references: [uuid])
+
+  @@map("campaign_waste_log")
+}
+
+// ─── POINT TRANSACTION ──────────────────────────────────
+
+model PointTransaction {
+  uuid        String               @id @default(uuid()) @db.Uuid
+  userUuid    String               @map("user_uuid") @db.Uuid
+  points      Int
+  type        PointTransactionType
+  sourceType  PointSourceType      @map("source_type")
+  sourceUuid  String               @map("source_uuid") @db.Uuid
+  description String?              @db.VarChar(255)
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  user User @relation(fields: [userUuid], references: [uuid])
+
+  @@map("point_transaction")
+}
+
+// ─── ARTICLE ────────────────────────────────────────────
+
+model Article {
+  uuid      String          @id @default(uuid()) @db.Uuid
+  title     String          @db.VarChar(255)
+  content   String          @db.Text
+  coverImg  String?         @map("cover_img") @db.VarChar(500)
+  category  ArticleCategory
+  status    EventStatus     @default(PENDING)
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  deletedAt DateTime?       @map("deleted_at")
+  createdBy String?         @map("created_by") @db.Uuid
+  updatedBy String?         @map("updated_by") @db.Uuid
+
+  @@map("article")
+}
+
+// ─── IMAGE (polymorphic) ────────────────────────────────
+
+model Image {
+  uuid       String          @id @default(uuid()) @db.Uuid
+  url        String          @db.VarChar(500)
+  size       BigInt
+  mimeType   String          @map("mime_type") @db.VarChar(50)
+  entityType ImageEntityType @map("entity_type")
+  entityUuid String          @map("entity_uuid") @db.Uuid
+  sortOrder  Int             @default(0) @map("sort_order")
+  createdAt  DateTime        @default(now()) @map("created_at")
+  createdBy  String?         @map("created_by") @db.Uuid
+
+  @@map("image")
+}
