@@ -8,11 +8,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-greenuit_secret}
       POSTGRES_DB: ${POSTGRES_DB:-greenuit}
     ports:
-      - "5432:5432"
+      - '5433:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-greenuit} -d ${POSTGRES_DB:-greenuit}"]
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-greenuit} -d ${POSTGRES_DB:-greenuit}',
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,15 +29,18 @@ services:
     restart: unless-stopped
     environment:
       PORT: 4000
-      DATABASE_HOST: db
-      DATABASE_PORT: 5432
-      DATABASE_USER: ${POSTGRES_USER:-greenuit}
-      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-greenuit_secret}
-      DATABASE_NAME: ${POSTGRES_DB:-greenuit}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-greenuit}:${POSTGRES_PASSWORD:-greenuit_secret}@db:5432/${POSTGRES_DB:-greenuit}?schema=public
+      JWT_SECRET: ${JWT_SECRET:-greenuit-jwt-secret-change-in-production}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+      # Improve file watching reliability on Windows/Docker bind mounts
+      CHOKIDAR_USEPOLLING: 'true'
+      CHOKIDAR_INTERVAL: '1000'
     ports:
-      - "4000:4000"
+      - '4000:4000'
     volumes:
       - ./api/src:/app/src
+      - ./api/prisma:/app/prisma
+      - ./api/generated:/app/generated
     depends_on:
       db:
         condition: service_healthy
@@ -46,12 +53,18 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4000
-      WATCHPACK_POLLING: "true"
+      # Reliable hot reload on Windows + Docker bind mounts
+      HOSTNAME: '0.0.0.0'
+      TURBOPACK_WATCH_POLL: '1000'
+      WATCHPACK_POLLING: 'true'
+      WATCHPACK_POLLING_INTERVAL: '1000'
+      CHOKIDAR_USEPOLLING: 'true'
+      CHOKIDAR_INTERVAL: '1000'
     ports:
-      - "3000:3000"
+      - '3000:3000'
     volumes:
-      - ./frontend/src:/app/src
-      - ./frontend/public:/app/public
+      - ./frontend:/app
+      - /app/node_modules
     depends_on:
       - api
 

@@ -1,5 +1,25 @@
+## Dependencies
 node_modules/
+
+## Builds / outputs
 .next/
 dist/
-.env.local
+build/
+out/
+coverage/
+
+## Env (never commit secrets)
+.env
+.env.*
+!.env.example
+
+## Logs
 *.log
+
+## OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+## Cursor
+.cursor/
